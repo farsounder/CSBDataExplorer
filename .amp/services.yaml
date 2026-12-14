@@ -1,0 +1,4 @@
+services:
+  postgres:
+    platforms: [linux]
+    command: exec "$(pg_config --bindir)/postgres" -D "$HOME/.local/share/csb-postgres"
