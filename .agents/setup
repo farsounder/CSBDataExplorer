@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo 'Checking Node dependencies'
+# npm ci removes even an unchanged node_modules on a restored snapshot.
+stamp=node_modules/.orb-dependencies
+inputs=$(sha256sum package.json package-lock.json; node -v; npm -v)
+if [[ ! -f $stamp || $(<"$stamp") != "$inputs" || ! -x node_modules/.bin/prisma ]]; then
+  time npm ci --prefer-offline --no-audit --no-fund
+  printf '%s\n' "$inputs" > "$stamp"
+fi
+
+echo 'Preparing MapLibre and Prisma'
+time node scripts/prepare-maplibre-worker.mjs
+time node_modules/.bin/prisma generate
+
+if ! command -v pg_config >/dev/null || [[ ! -x $(pg_config --bindir)/initdb ]]; then
+  echo 'Installing PostgreSQL'
+  time sudo apt-get update -qq
+  time sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql libpq-dev
+fi
+
+echo 'Preparing the orb database'
+bin=$(pg_config --bindir)
+data=$HOME/.local/share/csb-postgres
+if [[ ! -f $data/PG_VERSION ]]; then
+  time "$bin/initdb" -D "$data" --auth-local=trust --auth-host=reject --no-sync
+  printf "listen_addresses = ''\nunix_socket_directories = '%s'\nfsync = off\nsynchronous_commit = off\n" "$data" >> "$data/postgresql.conf"
+fi
+
+# Only push to the private socket, even if the project supplies database URLs.
+export POSTGRES_PRISMA_URL="postgresql://$USER@localhost/postgres?host=$data"
+export POSTGRES_URL_NON_POOLING="$POSTGRES_PRISMA_URL"
+if [[ ! -f .env ]]; then
+  sed "s|^POSTGRES_.*=$|&$POSTGRES_PRISMA_URL|" .env.template > .env
+fi
+if ! "$bin/pg_ctl" -D "$data" status >/dev/null; then
+  "$bin/pg_ctl" -D "$data" -l "$data/setup.log" start
+  trap '"$bin/pg_ctl" -D "$data" stop' EXIT
+fi
+time node_modules/.bin/prisma db push --skip-generate
