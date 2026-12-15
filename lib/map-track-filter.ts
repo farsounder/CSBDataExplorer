@@ -5,6 +5,10 @@ export function getTrackDateFilter(days?: number, now = new Date()): string {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const start = new Date(today - days * DAY_MS).toISOString().slice(0, 10);
   const end = new Date(today).toISOString().slice(0, 10);
+  return overlap(start, end);
+}
+
+function overlap(start: string, end: string) {
   // Use completed UTC days. NOAA renders whole tracks overlapping this window.
   return `START_DATE < timestamp '${end} 00:00:00' AND END_DATE >= timestamp '${start} 00:00:00'`;
 }
@@ -14,10 +18,12 @@ export function getLayerFilterString(
     platformId,
     providerId,
     timeWindowDays,
+    year,
   }: {
     platformId?: string;
     providerId?: string;
     timeWindowDays?: number;
+    year?: number;
   },
   now = new Date()
 ): string {
@@ -25,7 +31,13 @@ export function getLayerFilterString(
   const identity = value
     ? `UPPER(${platformId ? "EXTERNAL_ID" : "PROVIDER"}) = '${value.toUpperCase().replaceAll("'", "''")}'`
     : "";
-  return [identity, getTrackDateFilter(timeWindowDays, now)].filter(Boolean).join(" AND ");
+  const dates = year
+    ? overlap(
+        `${year}-01-01`,
+        year === now.getUTCFullYear() ? now.toISOString().slice(0, 10) : `${year + 1}-01-01`
+      )
+    : getTrackDateFilter(timeWindowDays, now);
+  return [identity, dates].filter(Boolean).join(" AND ");
 }
 
 export function buildCsbTileUrl(filterString = ""): string {

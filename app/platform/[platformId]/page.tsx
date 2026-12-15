@@ -1,4 +1,5 @@
 import MapWorkspace from "@/app/_components/map/map-workspace";
+import Wrapped from "@/app/wrapped/wrapped";
 import { Suspense } from "react";
 import PlotContainer from "@/app/platform/[platformId]/_components/plot/plot-container";
 import { getPlatformInfoFromNoaa } from "@/services/noaa-csb-api";
@@ -46,7 +47,7 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ platformId: string }>;
-  searchParams?: Promise<{ timeWindowDays?: string }>;
+  searchParams?: Promise<{ timeWindowDays?: string; summary?: string }>;
 }) {
   const { platformId } = await params;
   const sp = searchParams ? await searchParams : undefined;
@@ -92,6 +93,9 @@ export default async function Page({
         ) : null
       }
     >
+      {platform && sp?.summary && (
+        <Wrapped kind="platform" id={platform.noaa_id} year={Number(sp.summary)} />
+      )}
       {platform && (
         <Suspense fallback={null}>
           <ToggleStatsCard

@@ -59,6 +59,17 @@ test("all-provider overlay gets the date filter without a vessel restriction", (
   assert.equal(getLayerFilterString({ timeWindowDays: 30 }, now), getTrackDateFilter(30, now));
 });
 
+test("Wrapped fits whole calendar years or completed UTC days this year", () => {
+  assert.equal(
+    getLayerFilterString({ platformId: "abc", year: 2024 }, now),
+    "UPPER(EXTERNAL_ID) = 'ABC' AND START_DATE < timestamp '2025-01-01 00:00:00' AND END_DATE >= timestamp '2024-01-01 00:00:00'"
+  );
+  assert.equal(
+    getLayerFilterString({ providerId: "Fleet", year: 2026 }, now),
+    "UPPER(PROVIDER) = 'FLEET' AND START_DATE < timestamp '2026-11-16 00:00:00' AND END_DATE >= timestamp '2026-01-01 00:00:00'"
+  );
+});
+
 test("out-of-range and invalid periods cannot create invalid date queries", () => {
   for (const days of [undefined, 0, -1, 7.5, 366, NaN, Infinity]) {
     assert.equal(getTrackDateFilter(days, now), "");

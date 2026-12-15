@@ -1,4 +1,5 @@
 import MapWorkspace from "@/app/_components/map/map-workspace";
+import Wrapped from "@/app/wrapped/wrapped";
 import ToggleStatsCard from "@/app/_components/stats/toggle-stats-card";
 import { parseTimeWindowDays } from "@/lib/constants";
 import { getProviderInfoFromNoaa } from "@/services/noaa-csb-api";
@@ -42,7 +43,7 @@ export default async function ProviderPage({
   searchParams,
 }: {
   params: Promise<{ providerId: string }>;
-  searchParams?: Promise<{ timeWindowDays?: string }>;
+  searchParams?: Promise<{ timeWindowDays?: string; summary?: string }>;
 }) {
   const { providerId } = await params;
   const sp = searchParams ? await searchParams : undefined;
@@ -84,6 +85,9 @@ export default async function ProviderPage({
         ) : null
       }
     >
+      {providerData && sp?.summary && (
+        <Wrapped kind="provider" id={decodedProviderId} year={Number(sp.summary)} />
+      )}
       {providerData && (
         <Suspense fallback={null}>
           <ToggleStatsCard
