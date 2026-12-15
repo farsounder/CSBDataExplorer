@@ -1,4 +1,5 @@
 import { DATA_CACHE_SECONDS } from "@/lib/constants";
+import { annualPoints, fleetActivity, historyDays, vesselName } from "@/lib/annual-story";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import {
   CSBCountData,
@@ -139,6 +140,56 @@ async function fetchData<T>({ path, revalidate = DATA_CACHE_SECONDS }: RequestCo
   }
 
   return (await response.json()) as T;
+}
+
+export type AnnualStory = {
+  days: string[];
+  points: number;
+} & (
+  | { name: string | null; dailyPoints: Record<string, number> }
+  | (ReturnType<typeof fleetActivity> & { total: number })
+);
+
+export async function getAnnualStory(
+  kind: "provider" | "platform",
+  id: string,
+  year: number,
+  today: string
+): Promise<AnnualStory | { lastYear: number | null }> {
+  // The daily API only supports lookbacks. Keep enough history for the last-active-year link.
+  const [platforms, history] = await Promise.all([
+    getAllPlatforms(),
+    kind === "platform"
+      ? fetchData<DailyResponse>({
+          path: `/stats/daily/platform/${encodeURIComponent(id)}?days=${historyDays}`,
+        })
+      : fetchData<DailyProvidersResponse>({
+          path: `/stats/daily/all/providers?days=${historyDays}`,
+        }),
+  ]);
+  const rows =
+    kind === "platform" ? history.daily : history.daily.filter((row) => row.provider === id);
+  const { lastYear, ...summary } = annualPoints(rows, year, today);
+  if (!summary.days.length) return { lastYear };
+  if (kind === "platform") {
+    const platform = platforms.find((p) => p.noaa_id === id);
+    return { ...summary, name: platform ? vesselName(platform) : null };
+  }
+
+  const days = Math.max(1, (Date.parse(today) - Date.UTC(year, 0, 1)) / 86400000);
+  // This feed can exceed the Next.js fetch cache's 2 MB entry limit.
+  const { daily } = await fetchData<DailyPlatformsResponse>({
+    path: `/stats/daily/all/platforms?days=${days}`,
+    revalidate: 0,
+  });
+  const members = platforms.filter((p) => p.provider === id && p.noaa_id?.trim());
+  const total = annualPoints(history.daily, year, today).points;
+  return {
+    days: summary.days,
+    points: summary.points,
+    total,
+    ...fleetActivity(members, daily, summary.dailyPoints),
+  };
 }
 
 function mapPlatform(row: PlatformsResponse["platforms"][number]): CSBPlatform {

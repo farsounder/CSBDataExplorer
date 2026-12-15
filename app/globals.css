@@ -213,6 +213,28 @@ html {
   font-weight: 700;
   border-bottom-color: #155196;
 }
+.explorer-navigation .explorer-wrapped-invite {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(115deg, #103866, #155196 65%, #165377);
+  color: white;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.explorer-wrapped-invite small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #ffda77;
+}
 .explorer-node-picker {
   display: flex;
   gap: 8px;
@@ -487,7 +509,7 @@ html {
   .explorer-layers-toggle {
     min-height: 44px;
   }
-  .explorer-app {
+  section.explorer-app {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
